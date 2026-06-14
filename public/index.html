@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Redis Leaderboard</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>🏆 Redis Leaderboard</h1>
+    <p class="subtitle">Real-time multiplayer ranking powered by Redis Sorted Sets + Pub/Sub</p>
+    <div id="connection-badge" class="badge badge-connecting">⏳ Connecting...</div>
+  </header>
+
+  <main>
+    <!-- LEFT PANEL -->
+    <aside class="panel">
+
+      <!-- Step 1: Registration -->
+      <section class="card" id="section-register">
+        <h2>👤 Zarejestruj się</h2>
+        <div class="form-group">
+          <label>Nick</label>
+          <input id="inp-nick" type="text" placeholder="TwójNick" maxlength="20" />
+        </div>
+        <div class="form-group">
+          <label>Avatar</label>
+          <div class="emoji-grid">
+            <span class="emoji-opt selected" data-emoji="🎮">🎮</span>
+            <span class="emoji-opt" data-emoji="🧠">🧠</span>
+            <span class="emoji-opt" data-emoji="⚡">⚡</span>
+            <span class="emoji-opt" data-emoji="⚔️">⚔️</span>
+            <span class="emoji-opt" data-emoji="🦉">🦉</span>
+            <span class="emoji-opt" data-emoji="🧙">🧙</span>
+            <span class="emoji-opt" data-emoji="🎯">🎯</span>
+            <span class="emoji-opt" data-emoji="🛡️">🛡️</span>
+          </div>
+        </div>
+        <button id="btn-register" class="btn btn-primary">Zarejestruj</button>
+      </section>
+
+      <!-- Step 2: My Stats (hidden until registered) -->
+      <section class="card" id="my-stats" style="display:none">
+        <h2>📊 Moje statystyki</h2>
+        <div class="stat-grid">
+          <div class="stat">
+            <div id="stat-avatar" class="stat-avatar">🎮</div>
+            <div id="stat-nick" class="stat-nick">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Ranking globalny</div>
+            <div id="stat-global-rank" class="stat-value">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Ranking tygodnia</div>
+            <div id="stat-weekly-rank" class="stat-value">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Wynik</div>
+            <div id="stat-score" class="stat-value">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Quizy</div>
+            <div id="stat-games" class="stat-value">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Wygrane</div>
+            <div id="stat-wins" class="stat-value">0</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 3: Quiz (hidden until registered) -->
+      <section class="card" id="section-quiz" style="display:none">
+        <h2>🧠 Quiz Trivia</h2>
+
+        <!-- Start screen -->
+        <div id="quiz-start">
+          <p class="hint">10 pytań z różnych kategorii. Za każdą poprawną odpowiedź dostajesz <strong>100 pkt</strong> — wynik trafia na leaderboard na żywo!</p>
+          <button id="btn-start-quiz" class="btn btn-primary">▶ Rozpocznij quiz</button>
+        </div>
+
+        <!-- Active question -->
+        <div id="quiz-active" style="display:none">
+          <div class="quiz-meta">
+            <span id="quiz-category" class="quiz-category"></span>
+            <span id="quiz-progress" class="quiz-progress">1 / 10</span>
+          </div>
+          <!-- Timer bar -->
+          <div class="timer-track">
+            <div id="timer-bar" class="timer-bar"></div>
+          </div>
+          <p id="quiz-question" class="quiz-question"></p>
+          <div id="quiz-options" class="quiz-options"></div>
+          <div id="quiz-feedback" class="quiz-feedback" style="display:none"></div>
+        </div>
+
+        <!-- Results screen -->
+        <div id="quiz-results" style="display:none">
+          <div class="results-score">
+            <div class="results-emoji" id="results-emoji">🏆</div>
+            <div class="results-label">Twój wynik</div>
+            <div class="results-pts" id="results-pts">0 pkt</div>
+          </div>
+          <div class="results-detail" id="results-detail"></div>
+          <button id="btn-restart-quiz" class="btn btn-primary" style="margin-top:1rem">🔄 Zagraj ponownie</button>
+        </div>
+      </section>
+
+      <!-- Weekly TTL -->
+      <section class="card">
+        <h2>⏱️ Reset tygodniowy</h2>
+        <p class="hint">Redis EXPIRE — ranking tygodniowy wygasa za:</p>
+        <div id="ttl-display" class="ttl-display">—</div>
+      </section>
+
+    </aside>
+
+    <!-- RIGHT PANEL: Leaderboard -->
+    <section class="panel leaderboard-panel">
+      <div class="tabs">
+        <button class="tab active" data-tab="global">🌍 Globalny</button>
+        <button class="tab" data-tab="weekly">📅 Tygodniowy</button>
+      </div>
+
+      <div id="last-update" class="last-update">Oczekiwanie na dane...</div>
+
+      <table class="leaderboard-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th colspan="2">Gracz</th>
+            <th>Wynik</th>
+            <th>Quizy</th>
+            <th>Trafione</th>
+          </tr>
+        </thead>
+        <tbody id="leaderboard-body">
+          <tr><td colspan="6" class="empty">Brak danych — zarejestruj się i zagraj quiz!</td></tr>
+        </tbody>
+      </table>
+
+      <!-- Redis command log -->
+      <div class="card command-log">
+        <h3>📡 Log komend Redis</h3>
+        <ul id="cmd-log"></ul>
+      </div>
+    </section>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
