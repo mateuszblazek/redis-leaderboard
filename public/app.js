@@ -222,7 +222,7 @@ async function submitAnswer(answerIndex) {
 }
 
 /* ── Results screen ── */
-function showResults() {
+async function showResults() {
   document.getElementById('quiz-active').style.display = 'none';
   document.getElementById('quiz-results').style.display = 'block';
 
@@ -237,6 +237,20 @@ function showResults() {
      <span>❌ Błędne: <span class="r-wrong">${total - quizCorrect}/${total}</span></span>
      <span>📊 Wynik: <span class="r-correct">${pct}%</span></span>
      <span>🏅 Punkty: <span class="r-correct">${quizScore} pkt</span></span>`;
+
+  // HINCRBY gamesPlayed + 1 via /complete endpoint, then refresh stats panel
+  try {
+    logCmd('HINCRBY', `player:${currentPlayer.id} gamesPlayed 1`);
+    await fetch('/api/quiz/complete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playerId: currentPlayer.id }),
+    });
+    // Refresh stats panel now that gamesPlayed is updated in Redis
+    if (lastPayload) refreshMyStats(lastPayload);
+  } catch (err) {
+    console.error('complete error:', err);
+  }
 }
 
 /* ── Refresh my stats from leaderboard payload ── */

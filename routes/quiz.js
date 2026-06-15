@@ -1,7 +1,7 @@
 const { Router } = require('express');
 const QUESTIONS = require('../data/questions');
 const { incrementScore } = require('../services/leaderboard');
-const { getPlayer } = require('../services/playerService');
+const { getPlayer, updateStats } = require('../services/playerService');
 
 const router = Router();
 
@@ -32,6 +32,8 @@ router.post('/answer', async (req, res) => {
     if (correct) {
       // ZINCRBY — add points to both global and weekly sorted sets
       newScore = await incrementScore(playerId, q.points);
+      // HINCRBY — increment wins counter in player Hash
+      await updateStats(playerId, { wins: 1 });
     }
 
     res.json({
@@ -41,6 +43,25 @@ router.post('/answer', async (req, res) => {
       newScore,
       explanation: correct ? `Brawo! +${q.points} pkt` : `Niestety. Poprawna odpowiedź: ${q.options[q.answer]}`,
     });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// POST /api/quiz/complete — called when quiz finishes; increments gamesPlayed in Hash
+router.post('/complete', async (req, res) => {
+  try {
+    const { playerId } = req.body;
+    if (!playerId) return res.status(400).json({ error: 'playerId is required' });
+
+    const player = await getPlayer(playerId);
+    if (!player) return res.status(404).json({ error: 'Player not found' });
+
+    // HINCRBY — atomically increment gamesPlayed counter
+    await updateStats(playerId, { gamesPlayed: 1 });
+
+    res.json({ success: true });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Internal server error' });
