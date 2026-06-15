@@ -36,4 +36,23 @@ router.post('/init', async (req, res) => {
   }
 });
 
+// POST /api/demo/set-ttl — set a custom TTL on the weekly key (for live demos)
+router.post('/set-ttl', async (req, res) => {
+  try {
+    const { redisClient } = require('../redis');
+    const { getWeeklyTTL } = require('../services/leaderboard');
+    const seconds = Math.min(parseInt(req.body.seconds) || 30, 3600);
+
+    const { key } = await getWeeklyTTL();
+    const exists = await redisClient.exists(key);
+    if (!exists) return res.status(404).json({ error: 'Weekly leaderboard is empty — play a quiz first' });
+
+    await redisClient.expire(key, seconds);
+    res.json({ success: true, key, ttlSeconds: seconds });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 module.exports = router;

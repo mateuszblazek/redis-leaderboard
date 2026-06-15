@@ -11,6 +11,7 @@ const { getPlayers } = require('./services/playerService');
 const playersRouter = require('./routes/players');
 const scoresRouter = require('./routes/scores');
 const quizRouter = require('./routes/quiz');
+const demoRouter = require('./routes/demo');
 
 // -------------------------
 // Express + Socket.IO setup
@@ -28,6 +29,7 @@ app.use(express.static(require('path').join(__dirname, 'public')));
 app.use('/api/players', playersRouter);
 app.use('/api/scores', scoresRouter);
 app.use('/api/quiz', quizRouter);
+app.use('/api/demo', demoRouter);
 
 // -------------------------
 // Helper: build enriched leaderboard snapshot

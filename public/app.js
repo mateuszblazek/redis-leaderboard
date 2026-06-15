@@ -4,6 +4,7 @@ let selectedAvatar = '🎮';
 let activeTab = 'global';
 let lastPayload = null;
 let ttlInterval = null;
+let ttlLocked = false;   // true while demo TTL is counting down
 
 // Quiz state
 let questions = [];         // loaded from /api/quiz/questions
@@ -28,7 +29,7 @@ socket.on('leaderboard', (payload) => {
   lastPayload = payload;
   renderLeaderboard(activeTab === 'global' ? payload.global : payload.weekly);
   if (currentPlayer) refreshMyStats(payload);
-  if (payload.weeklyTTL) startTTLCountdown(payload.weeklyTTL.ttlSeconds);
+  if (payload.weeklyTTL && !ttlLocked) startTTLCountdown(payload.weeklyTTL.ttlSeconds);
   document.getElementById('last-update').textContent =
     `Ostatnia aktualizacja: ${new Date().toLocaleTimeString()}`;
   logCmd('EVENT', `broadcast leaderboard (${payload.global.length} globalny / ${payload.weekly.length} tygodniowy)`);
@@ -329,6 +330,7 @@ function startTTLCountdown(ttlSeconds) {
     if (remaining <= 0) {
       document.getElementById('ttl-display').textContent = 'Wygasło!';
       clearInterval(ttlInterval);
+      ttlLocked = false;
       return;
     }
     const d = Math.floor(remaining / 86400);
@@ -352,6 +354,27 @@ function logCmd(cmd, args) {
   ul.prepend(li);
   while (ul.children.length > 50) ul.removeChild(ul.lastChild);
 }
+
+/* ── Demo TTL buttons ── */
+document.querySelectorAll('.btn-ttl').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const seconds = parseInt(btn.dataset.seconds);
+    try {
+      logCmd('EXPIRE', `leaderboard:weekly:... ${seconds}`);
+      const res = await fetch('/api/demo/set-ttl', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ seconds }),
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.error);
+      ttlLocked = true;
+      startTTLCountdown(seconds);
+    } catch (err) {
+      alert('Błąd: ' + err.message);
+    }
+  });
+});
 
 function escHtml(str) {
   return String(str)
